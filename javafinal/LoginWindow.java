@@ -15,6 +15,10 @@ public class LoginWindow implements ActionListener {
 
     public LoginWindow() {
         UIUtils.initLookAndFeel();
+        if (Boolean.getBoolean("endmin.demo")) {
+            DemoLauncher.showWelcome();
+            return;
+        }
 
         frame = new JFrame("Endmin Showdown - Login");
         frame.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 14));

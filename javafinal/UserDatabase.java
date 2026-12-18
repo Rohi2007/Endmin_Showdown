@@ -34,6 +34,11 @@ public class UserDatabase implements IUserDatabase {
     private UserDatabase() {
         users = new HashMap<>();
         otpStorage = new ConcurrentHashMap<>();
+        if (Boolean.getBoolean("endmin.demo")) {
+            storageFile = null;
+            initializeDemoUsers();
+            return;
+        }
         storageFile = new File("users.txt");
 
         if (storageFile.exists()) {
@@ -46,6 +51,16 @@ public class UserDatabase implements IUserDatabase {
         
         // Populate stats for default users if they have no games
         populateDefaultUserStats();
+    }
+
+    private void initializeDemoUsers() {
+        // Fictional in-memory players; no personal information or real accounts.
+        Player demo = new Player("demo_player", "", "demo@example.invalid");
+        Player rival = new Player("demo_rival", "", "rival@example.invalid");
+        rival.getLogicStats().addGameResult(true, 200);
+        rival.getMemoryStats().addGameResult(true, 120);
+        users.put("demo_player", demo);
+        users.put("demo_rival", rival);
     }
 
     private void initializeSampleUsers() {
@@ -203,6 +218,10 @@ public class UserDatabase implements IUserDatabase {
     }
 
     private void saveToFile() {
+        // Demo sessions are deliberately in memory only.
+        if (storageFile == null) {
+            return;
+        }
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(storageFile))) {
             // format: username|password|email|chGames,chWins,chTime|logicGames,logicWins,logicTime|memoryGames,memoryWins,memoryTime|ach1,ach2|friend1,friend2
             for (Map.Entry<String, Player> entry : users.entrySet()) {

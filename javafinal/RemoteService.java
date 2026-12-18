@@ -2,35 +2,46 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.URI;
-import org.json.JSONArray;
+import java.time.Duration;
 import org.json.JSONObject;
-import java.util.ArrayList;
-import java.util.List;
 
-/**
- * Helper for talking to a central REST service.  The service is assumed to
- * expose a simple JSON API for submitting results and fetching a leaderboard.
- * Clients may enable "central mode" in preferences (see UserDatabase) and
- * the app will use this class instead of the local store.
- */
 public class RemoteService {
-    private static String baseUrl = "http://localhost:8000"; // configurable
-    private static HttpClient client = HttpClient.newHttpClient();
 
-    /**
-     * Set the base URL of the remote server (e.g. after reading a config).
-     */
+    private static String baseUrl =
+            "http://localhost:8000";
+
+    private static final HttpClient client =
+            HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .build();
+
     public static void setBaseUrl(String url) {
-        baseUrl = url;
+
+        if (url != null && !url.isBlank()) {
+            baseUrl = url;
+        }
     }
 
-    /**
-     * Submit a game result to the central server.  This method returns
-     * true if the request succeeded (status 200).
-     */
-    public static boolean postResult(String username, String gameCode, boolean win, int timeSeconds) {
+    private static boolean isDemoMode() {
+
+        return Boolean.getBoolean("endmin.demo");
+    }
+
+    public static boolean postResult(
+            String username,
+            String gameCode,
+            boolean win,
+            int timeSeconds) {
+
+        // Keep demo data local
+        if (isDemoMode()) {
+            return false;
+        }
+
         try {
+
             JSONObject payload = new JSONObject();
+
             payload.put("username", username);
             payload.put("game", gameCode);
             payload.put("win", win);
@@ -38,33 +49,66 @@ public class RemoteService {
 
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/submit"))
+                    .timeout(Duration.ofSeconds(5))
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                    .POST(
+                            HttpRequest.BodyPublishers.ofString(
+                                    payload.toString()
+                            )
+                    )
                     .build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+
+            HttpResponse<String> resp = client.send(
+                    req,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
             return resp.statusCode() == 200;
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+            return false;
+
         } catch (Exception e) {
-            // ignore network errors, we'll fallback to local store
+
             return false;
         }
     }
 
-    /**
-     * Fetch the global leaderboard from the remote service as plain text.
-     */
     public static String fetchGlobalLeaderboard() {
+
+        // Do not contact a remote server in demo mode
+        if (isDemoMode()) {
+            return "Remote leaderboard is unavailable in demo mode.";
+        }
+
         try {
+
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/leaderboard"))
+                    .timeout(Duration.ofSeconds(5))
                     .header("Accept", "text/plain")
                     .build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+
+            HttpResponse<String> resp = client.send(
+                    req,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
             if (resp.statusCode() == 200) {
                 return resp.body();
             }
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
         } catch (Exception e) {
-            // ignore
+
+            // Remote service is unavailable
         }
+
         return "(unable to fetch remote leaderboard)";
     }
 }

@@ -1,6 +1,9 @@
 public class DatabaseFactory {
     private static IUserDatabase instance;
     public static IUserDatabase getDatabase() {
+        if (Boolean.getBoolean("endmin.demo")) {
+            return UserDatabase.getInstance();
+        }
         if (instance == null) {
             // decide which implementation to use; for now prefer JDBC if available
             try {
